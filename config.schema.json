@@ -1,0 +1,129 @@
+{
+  "pluginAlias": "MeacoDehumidifier",
+  "pluginType": "platform",
+  "singular": true,
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string",
+        "title": "Name",
+        "default": "Meaco Dehumidifier"
+      },
+      "devices": {
+        "type": "array",
+        "title": "Dehumidifiers",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "title": "Name",
+              "default": "Dehumidifier"
+            },
+            "id": {
+              "type": "string",
+              "title": "Device ID",
+              "required": true
+            },
+            "key": {
+              "type": "string",
+              "title": "Local key",
+              "minLength": 16,
+              "maxLength": 16,
+              "required": true,
+              "x-schema-form": {
+                "type": "password"
+              }
+            },
+            "ip": {
+              "type": "string",
+              "title": "IP address",
+              "description": "Leave empty to find the device automatically."
+            },
+            "version": {
+              "type": "string",
+              "title": "Protocol version",
+              "default": "auto",
+              "oneOf": [
+                {
+                  "title": "Automatic",
+                  "enum": [
+                    "auto"
+                  ]
+                },
+                {
+                  "title": "3.3",
+                  "enum": [
+                    "3.3"
+                  ]
+                },
+                {
+                  "title": "3.4",
+                  "enum": [
+                    "3.4"
+                  ]
+                },
+                {
+                  "title": "3.5",
+                  "enum": [
+                    "3.5"
+                  ]
+                }
+              ]
+            },
+            "automation": {
+              "type": "object",
+              "title": "Automation",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "title": "Enable automatic mode changes",
+                  "default": true
+                },
+                "nightStart": {
+                  "type": "string",
+                  "title": "Night mode from (HH:MM)",
+                  "default": "23:00"
+                },
+                "nightEnd": {
+                  "type": "string",
+                  "title": "Night mode until (HH:MM)",
+                  "default": "08:00"
+                },
+                "smartLaundry": {
+                  "type": "boolean",
+                  "title": "Smart Laundry when humidity rises (daytime)",
+                  "default": true
+                },
+                "humidityRise": {
+                  "type": "integer",
+                  "title": "Rise that triggers it (% points)",
+                  "default": 5,
+                  "minimum": 2
+                },
+                "riseMinutes": {
+                  "type": "integer",
+                  "title": "Measured over (minutes)",
+                  "default": 30,
+                  "minimum": 5
+                },
+                "maxLaundryHours": {
+                  "type": "integer",
+                  "title": "Stop Smart Laundry after (hours)",
+                  "default": 6,
+                  "minimum": 1
+                },
+                "turnOn": {
+                  "type": "boolean",
+                  "title": "Allow switching the dehumidifier on",
+                  "default": false
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

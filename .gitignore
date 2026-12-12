@@ -1,0 +1,11 @@
+.claude/
+node_modules/
+*.tgz
+*.log
+.env
+.env.*
+!.env.example
+devices.json
+tinytuya.json
+tuya-raw.json
+snapshot.json
