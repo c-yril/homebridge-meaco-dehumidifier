@@ -2,6 +2,7 @@
   "pluginAlias": "MeacoDehumidifier",
   "pluginType": "platform",
   "singular": true,
+  "customUi": true,
   "schema": {
     "type": "object",
     "properties": {
@@ -39,7 +40,9 @@
             "ip": {
               "type": "string",
               "title": "IP address",
-              "description": "Leave empty to find the device automatically."
+              "required": true,
+              "format": "ipv4",
+              "description": "Reserve it in your router so it does not change."
             },
             "version": {
               "type": "string",

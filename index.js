@@ -1,5 +1,6 @@
 'use strict';
 
+const { isIPv4 } = require('node:net');
 const { MeacoAccessory } = require('./lib/accessory');
 const { Automation } = require('./lib/automation');
 const { TuyaLink } = require('./lib/link');
@@ -30,8 +31,11 @@ class MeacoPlatform {
     const wanted = new Set();
 
     for (const device of devices) {
-      if (!device.id || String(device.key ?? '').length !== 16) {
-        this.log.error(`Skipping "${device.name ?? device.id}": it needs a device ID and a 16-character local key.`);
+      // The IP is required: finding it from LAN broadcasts would let any host on the network choose it.
+      if (!device.id || typeof device.key !== 'string' || device.key.length !== 16 || !isIPv4(device.ip ?? '')) {
+        this.log.error(
+          `Skipping "${device.name ?? device.id}": it needs a device ID, a 16-character local key and an IP address.`,
+        );
         // Keep the cached accessory so a typo does not remove it from its HomeKit room.
         if (device.id) wanted.add(this.api.hap.uuid.generate(device.id));
         continue;
