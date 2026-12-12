@@ -87,3 +87,17 @@ test('the connection test rejects a wrong key and bad input', async (t) => {
   await assert.rejects(probe({ ...target, key: 'short' }), /16 characters/);
   await assert.rejects(probe({ ...target, ip: 'example.com' }), /IP address/);
 });
+
+// On 3.3 the request is encrypted with the device's key, so echoing it back decrypts.
+test('a host that only echoes our own request is not taken for the device', async (t) => {
+  const port = await listen(t, (socket) => socket.on('data', (data) => socket.write(data)));
+  const target = { id: ID, key: KEY, ip: '127.0.0.1', port, version: '3.3' };
+
+  const link = new TuyaLink(target, quiet, 'test');
+  t.after(() => link.stop());
+  link.start();
+  await sleep(300);
+  assert.strictEqual(link.online, false);
+
+  await assert.rejects(probe(target, { timeoutMs: 800 }), /No answer/);
+});
