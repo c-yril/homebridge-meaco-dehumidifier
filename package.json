@@ -1,7 +1,7 @@
 {
   "name": "homebridge-meaco-dehumidifier",
   "displayName": "Homebridge Meaco Dehumidifier",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Local network control of Meaco Arete Two dehumidifiers from HomeKit",
   "main": "index.js",
   "license": "MIT",
@@ -14,6 +14,7 @@
   "files": [
     "index.js",
     "lib",
+    "homebridge-ui",
     "config.schema.json",
     "README.md"
   ],
@@ -25,10 +26,12 @@
     "node": ">=18"
   },
   "dependencies": {
-    "tuyapi": "^7.7.1"
+    "@homebridge/plugin-ui-utils": "^2.3.1",
+    "tuyapi": "7.7.1"
   },
   "devDependencies": {
     "@tuyapi/stub": "^0.3.0",
-    "homebridge": "^2.5.1"
+    "homebridge": "^2.5.1",
+    "jsdom": "^26.1.0"
   }
 }

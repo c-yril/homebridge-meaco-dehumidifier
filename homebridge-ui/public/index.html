@@ -1,0 +1,206 @@
+<h5 class="mb-2">Add a dehumidifier</h5>
+<p class="text-muted small">First pair it with the Smart Life app (2.4 GHz Wi-Fi), then close the app.</p>
+
+<div class="btn-group w-100 mb-3" role="group">
+  <button type="button" class="btn btn-primary" id="tab-cloud">Use my Tuya developer account</button>
+  <button type="button" class="btn btn-outline-primary" id="tab-manual">I already have the local key</button>
+</div>
+
+<div id="pane-cloud">
+  <p class="small">
+    On <strong>iot.tuya.com</strong>, create a cloud project, then link your Smart Life account under
+    <em>Devices &rarr; Link App Account</em>. Copy the project's Access ID and Access Secret here.
+    They are used once and not saved.
+  </p>
+  <label class="form-label" for="region">Data center</label>
+  <select class="form-select mb-2" id="region">
+    <option value="eu">Central Europe</option>
+    <option value="eu-west">Western Europe</option>
+    <option value="us">Western America</option>
+    <option value="us-east">Eastern America</option>
+    <option value="cn">China</option>
+    <option value="in">India</option>
+    <option value="sg">Singapore</option>
+  </select>
+  <label class="form-label" for="access-id">Access ID</label>
+  <input class="form-control mb-2" id="access-id" autocomplete="off" spellcheck="false">
+  <label class="form-label" for="access-secret">Access Secret</label>
+  <input class="form-control mb-2" id="access-secret" type="password" autocomplete="off">
+  <button type="button" class="btn btn-primary" id="list">List my devices</button>
+  <div class="list-group mt-2" id="devices"></div>
+</div>
+
+<div id="pane-manual" hidden>
+  <label class="form-label" for="id">Device ID</label>
+  <input class="form-control mb-2" id="id" autocomplete="off" spellcheck="false">
+  <label class="form-label" for="key">Local key (16 characters)</label>
+  <input class="form-control mb-2" id="key" type="password" autocomplete="off">
+</div>
+
+<div id="connect-pane" class="mt-3" hidden>
+  <label class="form-label" for="name">Name in HomeKit</label>
+  <input class="form-control mb-2" id="name" placeholder="Dehumidifier">
+  <label class="form-label" for="ip">IP address</label>
+  <input class="form-control mb-2" id="ip" placeholder="Leave empty to search the network">
+  <button type="button" class="btn btn-primary" id="connect">Connect</button>
+  <button type="button" class="btn btn-success" id="add" hidden>Add to Homebridge</button>
+</div>
+
+<div id="status" class="alert mt-3" role="status" hidden></div>
+<hr>
+
+<script>
+  (async () => {
+    const $ = (id) => document.getElementById(id);
+    const PLATFORM = 'MeacoDehumidifier';
+    let manual = false;
+    let picked = null; // { id, key } chosen from the cloud list; the key is never shown.
+    let version = 'auto';
+
+    const say = (text, kind = 'info') => {
+      $('status').hidden = !text;
+      $('status').className = `alert alert-${kind} mt-3`;
+      $('status').textContent = text;
+    };
+
+    const busy = async (work) => {
+      const buttons = [...document.querySelectorAll('button')];
+      buttons.forEach((b) => { b.disabled = true; });
+      homebridge.showSpinner();
+      try {
+        await work();
+      } catch (error) {
+        say(error.message ?? String(error), 'danger');
+      } finally {
+        homebridge.hideSpinner();
+        buttons.forEach((b) => { b.disabled = false; });
+      }
+    };
+
+    const credentials = () => (manual ? { id: $('id').value.trim(), key: $('key').value.trim() } : picked);
+
+    // Any change means the last test no longer describes what would be saved.
+    const stale = () => {
+      $('add').hidden = true;
+      say('');
+    };
+
+    const show = (useManual) => {
+      manual = useManual;
+      $('pane-manual').hidden = !manual;
+      $('pane-cloud').hidden = manual;
+      $('connect-pane').hidden = !manual && !picked;
+      $('tab-manual').className = `btn btn-${manual ? '' : 'outline-'}primary`;
+      $('tab-cloud').className = `btn btn-${manual ? 'outline-' : ''}primary`;
+      stale();
+    };
+
+    async function connect() {
+      const { id, key } = credentials();
+      $('add').hidden = true;
+      if (!id || !key) throw new Error('Enter the device ID and the local key.');
+
+      if (!$('ip').value.trim()) {
+        say('Searching the network...');
+        const found = await homebridge.request('/scan');
+        const match = found.find((d) => d.id === id);
+        if (!match) {
+          throw new Error('Not found on the network. Enter its IP address (your router lists it) and connect again.');
+        }
+        $('ip').value = match.ip;
+        version = match.version;
+      }
+
+      say('Connecting...');
+      try {
+        const state = await homebridge.request('/test', { id, key, ip: $('ip').value.trim(), version });
+        version = state.version;
+        say(`Connected. Humidity ${state.humidity ?? '?'} %, mode ${state.mode ?? '?'}.`, 'success');
+        $('add').textContent = 'Add to Homebridge';
+      } catch (error) {
+        $('add').textContent = 'Add anyway';
+        throw error;
+      } finally {
+        $('add').hidden = false;
+      }
+    }
+
+    async function add() {
+      const { id, key } = credentials();
+      const ip = $('ip').value.trim();
+      if (!id || key.length !== 16 || !/^(\d{1,3}\.){3}\d{1,3}$/.test(ip)) {
+        throw new Error('A device ID, a 16-character local key and an IP address are needed.');
+      }
+
+      const config = await homebridge.getPluginConfig();
+      const platform = config[0] ?? { platform: PLATFORM, name: 'Meaco Dehumidifier' };
+      const devices = [...(platform.devices ?? [])];
+      const at = devices.findIndex((d) => d.id === id);
+      const device = {
+        ...devices[at], // keeps the automation settings
+        name: $('name').value.trim() || devices[at]?.name || 'Dehumidifier',
+        id,
+        key,
+        ip,
+        version,
+      };
+      devices.splice(at === -1 ? devices.length : at, 1, device);
+
+      homebridge.hideSchemaForm();
+      await homebridge.updatePluginConfig([{ ...platform, platform: PLATFORM, devices }, ...config.slice(1)]);
+      await homebridge.savePluginConfig();
+      homebridge.showSchemaForm();
+      say(`${device.name} saved. Restart Homebridge to see it in the Home app.`, 'success');
+    }
+
+    function choose(device) {
+      picked = { id: device.id, key: device.key };
+      $('name').value = device.name;
+      $('ip').value = '';
+      version = 'auto';
+      $('connect-pane').hidden = false;
+      busy(connect);
+    }
+
+    async function list() {
+      picked = null;
+      $('connect-pane').hidden = true;
+      $('devices').replaceChildren();
+      stale();
+      const all = await homebridge.request('/cloud/devices', {
+        accessId: $('access-id').value.trim(),
+        accessSecret: $('access-secret').value.trim(),
+        region: $('region').value,
+      });
+      const dehumidifiers = all.filter((d) => d.dehumidifier);
+      const shown = dehumidifiers.length ? dehumidifiers : all;
+      if (!shown.length) {
+        throw new Error('No devices. Check the data center and that your app account is linked to the project.');
+      }
+      for (const device of shown) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'list-group-item list-group-item-action';
+        button.textContent = `${device.name} (…${device.id.slice(-4)})`;
+        button.addEventListener('click', () => choose(device));
+        $('devices').append(button);
+      }
+      say('Pick your dehumidifier.');
+    }
+
+    $('tab-cloud').addEventListener('click', () => show(false));
+    $('tab-manual').addEventListener('click', () => show(true));
+    $('list').addEventListener('click', () => busy(list));
+    $('connect').addEventListener('click', () => busy(connect));
+    $('add').addEventListener('click', () => busy(add));
+    for (const id of ['id', 'key', 'ip']) {
+      $(id).addEventListener('input', () => {
+        if (id === 'id') $('ip').value = '';
+        version = 'auto';
+        stale();
+      });
+    }
+
+    homebridge.showSchemaForm();
+  })();
+</script>
